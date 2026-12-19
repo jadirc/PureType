@@ -23,10 +23,10 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
-    # "chore(deps):" leaves the decision to release with us instead of cutting
-    # a release for every package bump.
+    # "deps:" lists package updates under "Dependencies" in the changelog.
+    # They only update the open release PR; nothing is released until it is merged.
     commit-message:
-      prefix: chore(deps)
+      prefix: deps
     groups:
       # Whisper.net and its native runtimes must stay on the same version.
       whisper-net:
