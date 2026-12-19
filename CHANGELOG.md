@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.2](https://github.com/jadirc/PureType/compare/v1.4.1...v1.4.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update NAudio to 2.4.0 and Serilog to 4.4.2 ([f7c19fa](https://github.com/jadirc/PureType/commit/f7c19fa98b1cd35142965d174612934389acfa62))
+* **deps:** update Whisper.net to 1.9.1 and adapt the beam search setup to its new builder API ([0935944](https://github.com/jadirc/PureType/commit/09359446b0eb2cfb6ed4fd4916b4a8f77d08d99d))
+
 ## [1.4.1](https://github.com/jadirc/PureType/compare/v1.4.0...v1.4.1) (2026-12-19)
 
 
