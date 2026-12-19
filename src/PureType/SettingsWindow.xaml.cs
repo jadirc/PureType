@@ -137,7 +137,12 @@ public partial class SettingsWindow : Window
         };
 
         // General
-        AutostartCheck.IsChecked = IsAutostartEnabled();
+        AutostartCheck.IsChecked = AutostartRegistration.IsEnabled();
+        if (AutostartRegistration.IsDebugBuild)
+        {
+            AutostartCheck.IsEnabled = false;
+            AutostartCheck.ToolTip = "Disabled in Debug builds: autostart belongs to the installed release build.";
+        }
         StartMinimizedCheck.IsChecked = settings.Window.StartMinimized;
         ShowOverlayCheck.IsChecked = settings.Window.ShowOverlay;
         UiHelper.SelectComboByTag(ThemeCombo, settings.Window.Theme);
@@ -224,7 +229,7 @@ public partial class SettingsWindow : Window
             },
         };
 
-        SetAutostart(AutostartCheck.IsChecked == true);
+        AutostartRegistration.Set(AutostartCheck.IsChecked == true);
         DialogResult = true;
         MainWindow.SetLogLevel(ResultSettings.Window.LogLevel);
     }
@@ -842,47 +847,6 @@ public partial class SettingsWindow : Window
         }
 
         child.Visibility = Visibility.Visible;
-    }
-
-    // ── Autostart ─────────────────────────────────────────────────────────
-
-    private const string AutostartRegistryKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-    private const string AutostartValueName = "PureType";
-
-    private static void SetAutostart(bool enable)
-    {
-        try
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(AutostartRegistryKey, writable: true);
-            if (key == null) return;
-
-            if (enable)
-            {
-                var exePath = Environment.ProcessPath ?? System.Reflection.Assembly.GetExecutingAssembly().Location;
-                key.SetValue(AutostartValueName, $"\"{exePath}\"");
-            }
-            else
-            {
-                key.DeleteValue(AutostartValueName, throwOnMissingValue: false);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Autostart registration failed");
-        }
-    }
-
-    private static bool IsAutostartEnabled()
-    {
-        try
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(AutostartRegistryKey);
-            return key?.GetValue(AutostartValueName) != null;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
 }
