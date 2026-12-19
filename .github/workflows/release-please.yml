@@ -55,7 +55,7 @@ jobs:
           Compress-Archive -Path publish/self-contained/* -DestinationPath "PureType-${tag}-win-x64-portable.zip"
 
       - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.release-please.outputs.tag_name }}
           files: |
