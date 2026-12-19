@@ -44,3 +44,7 @@ Desktop.ini
 
 ## Build output
 publish/
+
+## Local tool output (research dumps, brainstorm state)
+.firecrawl/
+.superpowers/
