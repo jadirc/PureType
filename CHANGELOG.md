@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.1](https://github.com/jadirc/PureType/compare/v1.4.0...v1.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* drop context_bias terms containing whitespace ([3678176](https://github.com/jadirc/PureType/commit/3678176fdf9a566fff81ee1dc63f4ce05aa495f8))
+* keep debug builds from rewriting the autostart entry ([#25](https://github.com/jadirc/PureType/issues/25)) ([fbaf677](https://github.com/jadirc/PureType/commit/fbaf6773b59154b9a95de54918dba0f12446c5f7))
+* stop rejecting quiet dictation as silence in Voxtral ([#24](https://github.com/jadirc/PureType/issues/24)) ([10d6b05](https://github.com/jadirc/PureType/commit/10d6b0562ac113377b1f94248dfcd0cd64e5e591))
+
 ## [1.4.0](https://github.com/jadirc/PureType/compare/v1.3.0...v1.4.0) (2026-04-10)
 
 
