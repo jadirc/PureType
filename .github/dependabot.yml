@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    # "ci:" keeps release-please from treating action bumps as a reason to release.
+    commit-message:
+      prefix: ci
+    # One PR for all action updates instead of one per action.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
