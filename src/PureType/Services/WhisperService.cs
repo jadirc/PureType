@@ -223,11 +223,7 @@ public class WhisperService : ITranscriptionProvider
             .WithSingleSegment();
 
         if (_tuning.SamplingStrategy == "beam")
-        {
-            var beamBuilder = (BeamSearchSamplingStrategyBuilder)builder.WithBeamSearchSamplingStrategy();
-            beamBuilder.WithBeamSize(_tuning.BeamSize);
-            builder = beamBuilder.ParentBuilder;
-        }
+            builder = builder.WithBeamSearchSamplingStrategy(beam => beam.WithBeamSize(_tuning.BeamSize));
 
         if (!string.IsNullOrEmpty(_prompt))
             builder = builder.WithPrompt(_prompt);
