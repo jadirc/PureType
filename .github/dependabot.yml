@@ -38,9 +38,16 @@ updates:
           - "Microsoft.NET.Test.Sdk"
           - "coverlet.*"
       # Everything else: minor and patch updates together, majors one PR each.
+      # Dependabot does not stop at the first matching group, so the packages
+      # of the groups above must be excluded here explicitly.
       minor-and-patch:
         patterns:
           - "*"
+        exclude-patterns:
+          - "Whisper.net*"
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet.*"
         update-types:
           - minor
           - patch
