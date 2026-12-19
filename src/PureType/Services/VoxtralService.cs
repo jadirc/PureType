@@ -27,6 +27,11 @@ public class VoxtralService : ITranscriptionProvider
 
     private readonly string[] _contextBias;
 
+    // Per-chunk (100ms) RMS that counts as speech. Sits close to the noise floor instead
+    // of just below normal speech level, so that a lower microphone gain doesn't get
+    // real dictation rejected as silence.
+    private const float SpeechRmsThreshold = 0.01f;
+
     public VoxtralService(string apiKey, string model, string language = "de", string? keywords = null)
     {
         _apiKey = apiKey;
@@ -103,7 +108,8 @@ public class VoxtralService : ITranscriptionProvider
 
         if (!HasSpeech(pcmData))
         {
-            Log.Debug("Voxtral: skipping likely silence (peak={Peak:F4}, rms={Rms:F4}, threshold=0.0350)", peak, rms);
+            Log.Debug("Voxtral: skipping likely silence (peak={Peak:F4}, rms={Rms:F4}, threshold={Threshold:F4})",
+                peak, rms, SpeechRmsThreshold);
             SilenceSkipped?.Invoke();
             return;
         }
@@ -292,7 +298,6 @@ public class VoxtralService : ITranscriptionProvider
 
     internal static bool HasSpeech(byte[] pcmData)
     {
-        const float SpeechRmsThreshold = 0.035f;
         const int chunkSamples = 1600; // 100ms at 16kHz
         const int minSpeechChunks = 2;
 
