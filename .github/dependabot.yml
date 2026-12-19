@@ -15,3 +15,32 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    # "chore(deps):" leaves the decision to release with us instead of cutting
+    # a release for every package bump.
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      # Whisper.net and its native runtimes must stay on the same version.
+      whisper-net:
+        patterns:
+          - "Whisper.net*"
+      test-tooling:
+        patterns:
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet.*"
+      # Everything else: minor and patch updates together, majors one PR each.
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
