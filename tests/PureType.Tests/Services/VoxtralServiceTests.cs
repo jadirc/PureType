@@ -62,8 +62,7 @@ public class VoxtralServiceTests
     [Fact]
     public void HasSpeech_returns_true_for_loud_audio()
     {
-        // Create audio with amplitude above the speech threshold (0.035 RMS)
-        // 0.035 * 32768 ≈ 1147 — use amplitude 2000 to be safely above
+        // Create audio well above the speech threshold: 2000 / 32768 ≈ 0.061 RMS
         var pcm = new byte[6400]; // 200ms = 3200 samples
         for (int i = 0; i < pcm.Length; i += 2)
         {
@@ -83,6 +82,36 @@ public class VoxtralServiceTests
         for (int i = 0; i < 3200; i += 2)
         {
             short sample = 2000;
+            pcm[i] = (byte)(sample & 0xFF);
+            pcm[i + 1] = (byte)((sample >> 8) & 0xFF);
+        }
+        Assert.False(VoxtralService.HasSpeech(pcm));
+    }
+
+    [Fact]
+    public void HasSpeech_returns_true_for_speech_at_low_microphone_gain()
+    {
+        // Dictation recorded at a low input level: 500ms at RMS ≈ 0.018 (600 / 32768).
+        // Real recordings at this level were skipped as silence although they
+        // transcribe fine.
+        var pcm = new byte[16000]; // 500ms = 8000 samples
+        for (int i = 0; i < pcm.Length; i += 2)
+        {
+            short sample = 600;
+            pcm[i] = (byte)(sample & 0xFF);
+            pcm[i + 1] = (byte)((sample >> 8) & 0xFF);
+        }
+        Assert.True(VoxtralService.HasSpeech(pcm));
+    }
+
+    [Fact]
+    public void HasSpeech_returns_false_for_background_noise()
+    {
+        // Accidental key presses without speech stay around RMS ≈ 0.005 (160 / 32768)
+        var pcm = new byte[16000]; // 500ms = 8000 samples
+        for (int i = 0; i < pcm.Length; i += 2)
+        {
+            short sample = 160;
             pcm[i] = (byte)(sample & 0xFF);
             pcm[i + 1] = (byte)((sample >> 8) & 0xFF);
         }
