@@ -12,6 +12,9 @@ public static class KeyboardInjector
 {
     private static readonly SemaphoreSlim ClipboardLock = new(1, 1);
 
+    /// <summary>Keeps dictated texts in order while one of them waits for the clipboard.</summary>
+    private static readonly SemaphoreSlim TypeLock = new(1, 1);
+
     /// <summary>
     /// Delay in milliseconds between each character when typing via SendInput.
     /// 0 = send all at once (default). Useful for apps that drop fast input.
@@ -105,6 +108,19 @@ public static class KeyboardInjector
     {
         if (string.IsNullOrEmpty(text)) return;
 
+        await TypeLock.WaitAsync();
+        try
+        {
+            await TypeTextCoreAsync(text);
+        }
+        finally
+        {
+            TypeLock.Release();
+        }
+    }
+
+    private static async Task TypeTextCoreAsync(string text)
+    {
         var isTerminal = IsTerminalWindow(out var processName);
         Log.Debug("TypeTextAsync: isTerminal={IsTerminal}, text={Text}", isTerminal, text);
 
@@ -127,6 +143,15 @@ public static class KeyboardInjector
         }
         else if (ShouldPaste(text.Length, processName, IsModifierHeld()) && Paster.TryPutText(text + suffix))
         {
+            var clipboardFree = await WaitUntilClipboardFreeAsync();
+            if (!clipboardFree || IsModifierHeld())
+            {
+                Log.Warning("Typing {Length} chars instead of pasting: clipboard free={Free}", text.Length, clipboardFree);
+                Paster.Restore();
+                TypeText(text);
+                return;
+            }
+
             Log.Debug("Pasting {Length} chars, clipboard will be restored", text.Length);
             var inputs = BuildCtrlV();
             if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == 0)
@@ -174,6 +199,7 @@ public static class KeyboardInjector
 
             if (clipboardSet)
             {
+                await WaitUntilClipboardFreeAsync();
                 var inputs = BuildCtrlV();
                 uint sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
                 if (sent == 0)
@@ -209,6 +235,11 @@ public static class KeyboardInjector
             ClipboardLock.Release();
         }
     }
+
+    /// <summary>Usually takes 50 to 150 ms, at most about a second.</summary>
+    private static Task<bool> WaitUntilClipboardFreeAsync() =>
+        ClipboardPaster.WaitUntilFreeAsync(
+            WindowsClipboard.IsFree, requiredFreeChecks: 5, maxChecks: 60, TimeSpan.FromMilliseconds(10));
 
     /// <summary>Puts back clipboard content that a paste has replaced. Call before the app exits.</summary>
     public static void RestoreClipboard() => Paster.Restore();
