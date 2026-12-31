@@ -71,6 +71,24 @@ internal sealed class ClipboardPaster(Func<IClipboardSession?> open, TimeSpan re
         }
     }
 
+    /// <summary>
+    /// Waits until the clipboard was free several checks in a row. Every change makes other programs open it
+    /// (mouse software, phone link, remote desktop). A target window that finds it locked pastes nothing.
+    /// </summary>
+    /// <returns>False if it did not become free in time.</returns>
+    public static async Task<bool> WaitUntilFreeAsync(
+        Func<bool> isFree, int requiredFreeChecks, int maxChecks, TimeSpan interval)
+    {
+        int freeInARow = 0;
+        for (int check = 0; check < maxChecks; check++)
+        {
+            if (check > 0) await Task.Delay(interval);
+            freeInARow = isFree() ? freeInARow + 1 : 0;
+            if (freeInARow == requiredFreeChecks) return true;
+        }
+        return false;
+    }
+
     /// <summary>Puts the previous content back now.</summary>
     public void Restore()
     {

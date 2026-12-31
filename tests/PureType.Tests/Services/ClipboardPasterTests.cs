@@ -110,6 +110,31 @@ public class ClipboardPasterTests
         Assert.True(SpinWait.SpinUntil(() => _clipboard.Text("UnicodeText") == "old", TimeSpan.FromSeconds(10)));
     }
 
+    [Fact]
+    public async Task Waits_until_other_programs_have_let_go_of_the_clipboard()
+    {
+        int checks = 0;
+
+        // Another program opens it shortly after the change, not at once
+        bool free = await ClipboardPaster.WaitUntilFreeAsync(
+            () => ++checks is not (2 or 3 or 4), requiredFreeChecks: 3, maxChecks: 50, TimeSpan.FromMilliseconds(1));
+
+        Assert.True(free);
+        Assert.Equal(7, checks);
+    }
+
+    [Fact]
+    public async Task Gives_up_on_a_clipboard_that_stays_locked()
+    {
+        int checks = 0;
+
+        bool free = await ClipboardPaster.WaitUntilFreeAsync(
+            () => { checks++; return false; }, requiredFreeChecks: 3, maxChecks: 10, TimeSpan.FromMilliseconds(1));
+
+        Assert.False(free);
+        Assert.Equal(10, checks);
+    }
+
     [Theory]
     [InlineData(49, "claude", false, false)]
     [InlineData(50, "claude", false, true)]

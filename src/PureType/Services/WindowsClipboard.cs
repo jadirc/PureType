@@ -69,6 +69,9 @@ internal sealed class WindowsClipboard : IClipboardSession
         return null;
     }
 
+    /// <summary>False while another program has the clipboard open.</summary>
+    public static bool IsFree() => OpenClipboard(IntPtr.Zero) && CloseClipboard();
+
     public void Dispose() => CloseClipboard();
 
     public bool Contains(string format) => IsClipboardFormatAvailable(IdOf(format));
