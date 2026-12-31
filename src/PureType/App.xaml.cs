@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Threading;
 using System.Windows;
+using PureType.Helpers;
+using PureType.Services;
 
 namespace PureType;
 
@@ -24,12 +27,16 @@ public partial class App : Application
             return;
         }
 
+        using (var process = Process.GetCurrentProcess())
+            ProcessPriority.EnsureAtLeastNormal(process);
+
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         base.OnStartup(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        KeyboardInjector.RestoreClipboard();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);

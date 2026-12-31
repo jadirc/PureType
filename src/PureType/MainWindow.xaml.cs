@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     private StatusOverlayWindow? _overlay;
 
     // ── Hotkeys ───────────────────────────────────────────────────────────
-    private readonly KeyboardHookService _keyboardHook = new();
+    private readonly KeyboardHookService _keyboardHook;
     private readonly ReplacementService _replacements = new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                      "PureType", "replacements.json"));
@@ -62,6 +62,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // BeginInvoke: the hook thread must never wait for the UI
+        _keyboardHook = new KeyboardHookService(action => Dispatcher.BeginInvoke(action));
 
         var logPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -210,13 +213,13 @@ public partial class MainWindow : Window
         _keyboardHook.SetToggleShortcut(_toggleModifiers, _toggleKey);
         _keyboardHook.SetPttShortcut(_pttModifiers, _pttKey);
         ApplyPromptKeys();
-        _keyboardHook.TogglePressed += () => Dispatcher.Invoke(() => _controller.HandleToggle());
-        _keyboardHook.PttKeyDown += () => Dispatcher.Invoke(() => _controller.HandlePttDown());
-        _keyboardHook.PromptKeyPressed += vkCode => Dispatcher.Invoke(() => _controller.HandlePromptKeyPressed(vkCode));
-        _keyboardHook.PttKeyUp += () => Dispatcher.Invoke(() => _controller.HandlePttUp());
-        _keyboardHook.MutePressed += () => Dispatcher.Invoke(ToggleMute);
-        _keyboardHook.LanguageSwitchPressed += () => Dispatcher.Invoke(CycleLanguage);
-        _keyboardHook.ClipboardAiPressed += () => Dispatcher.Invoke(() => _ = HandleClipboardAiAsync());
+        _keyboardHook.TogglePressed += _controller.HandleToggle;
+        _keyboardHook.PttKeyDown += _controller.HandlePttDown;
+        _keyboardHook.PromptKeyPressed += _controller.HandlePromptKeyPressed;
+        _keyboardHook.PttKeyUp += _controller.HandlePttUp;
+        _keyboardHook.MutePressed += ToggleMute;
+        _keyboardHook.LanguageSwitchPressed += CycleLanguage;
+        _keyboardHook.ClipboardAiPressed += () => _ = HandleClipboardAiAsync();
 
         if (_clipboardAiKey != Key.None)
             _keyboardHook.SetClipboardAiShortcut(_clipboardAiModifiers, _clipboardAiKey);

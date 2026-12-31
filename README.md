@@ -20,7 +20,7 @@ Built with WPF (.NET 8). Supports two transcription engines: [Deepgram](https://
   - **Deepgram** (cloud) — Real-time streaming via WebSocket with Nova-3 model, interim results with live preview, automatic reconnect with exponential backoff
   - **Whisper** (local) — Offline transcription using [Whisper.net](https://github.com/sandrohanea/whisper.net) with GGML models, optional CUDA GPU acceleration
 - **Types into any window** — Recognized text is injected as simulated keystrokes (Unicode `SendInput`), working in editors, browsers, chat apps, and terminals
-- **Three input modes** — *Type* (simulated keystrokes), *Paste* (clipboard + Ctrl+V, avoids Windows 11 text suggestion popups), or *Copy* (clipboard only for manual pasting)
+- **Three input modes** — *Type* (simulated keystrokes; text of 50 characters or more is pasted and your clipboard restored 3 seconds later), *Paste* (clipboard + Ctrl+V, avoids Windows 11 text suggestion popups), or *Copy* (clipboard only for manual pasting)
 - **Terminal-aware** — Automatically detects terminal windows (Windows Terminal, PowerShell, cmd, Warp, Alacritty, etc.) and uses clipboard paste instead of `SendInput`
 - **Configurable input delay** — Optional per-character delay for apps that drop fast simulated keystrokes
 - **Two input modes** (always active simultaneously)
