@@ -18,6 +18,14 @@ public static class KeyboardInjector
     /// </summary>
     public static int InputDelayMs { get; set; }
 
+    /// <summary>
+    /// From this length on, text is pasted. Every typed character passes the keyboard hooks of all
+    /// programs twice, which takes seconds for long text on a busy PC. Ctrl+V is always four events.
+    /// </summary>
+    private const int PasteThreshold = 50;
+
+    private static readonly ClipboardPaster Paster = new(WindowsClipboard.Open, TimeSpan.FromSeconds(3));
+
     #region Win32
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -25,6 +33,9 @@ public static class KeyboardInjector
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
@@ -94,7 +105,7 @@ public static class KeyboardInjector
     {
         if (string.IsNullOrEmpty(text)) return;
 
-        var isTerminal = IsTerminalWindow();
+        var isTerminal = IsTerminalWindow(out var processName);
         Log.Debug("TypeTextAsync: isTerminal={IsTerminal}, text={Text}", isTerminal, text);
 
         var suffix = text.EndsWith('\n') ? "" : " ";
@@ -114,14 +125,19 @@ public static class KeyboardInjector
                 await Task.Delay(InputDelayMs);
             }
         }
+        else if (ShouldPaste(text.Length, processName, IsModifierHeld()) && Paster.TryPutText(text + suffix))
+        {
+            Log.Debug("Pasting {Length} chars, clipboard will be restored", text.Length);
+            var inputs = BuildCtrlV();
+            if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == 0)
+            {
+                Log.Warning("Ctrl+V SendInput returned 0 — paste failed (no focused window or elevated target?)");
+                Paster.Restore();
+            }
+        }
         else
         {
-            var inputs = BuildInputs(text + suffix);
-            uint sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
-            if (sent == 0)
-                Log.Warning("SendInput returned 0 — text injection failed (no focused window or elevated target?)");
-            else if (sent < inputs.Length)
-                Log.Warning("SendInput sent {Sent}/{Total} events — partial injection", sent, inputs.Length);
+            TypeText(text);
         }
     }
 
@@ -192,6 +208,24 @@ public static class KeyboardInjector
         {
             ClipboardLock.Release();
         }
+    }
+
+    /// <summary>Puts back clipboard content that a paste has replaced. Call before the app exits.</summary>
+    public static void RestoreClipboard() => Paster.Restore();
+
+    internal static bool ShouldPaste(int length, string? processName, bool modifierHeld) =>
+        length >= PasteThreshold
+        && !modifierHeld // Ctrl+V would become another shortcut, e.g. Win+V
+        && !(processName != null && RemoteDesktopProcessNames.Contains(processName));
+
+    private static bool IsModifierHeld()
+    {
+        ReadOnlySpan<int> modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C]; // Shift, Ctrl, Alt, left and right Win
+        foreach (var vk in modifiers)
+        {
+            if ((GetAsyncKeyState(vk) & 0x8000) != 0) return true;
+        }
+        return false;
     }
 
     private static INPUT[] BuildCtrlV()
@@ -306,8 +340,22 @@ public static class KeyboardInjector
         "pwsh"
     };
 
-    private static bool IsTerminalWindow()
+    /// <summary>These sync the clipboard to the remote PC with a delay, so Ctrl+V could paste the old content there.</summary>
+    private static readonly HashSet<string> RemoteDesktopProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
+        "TeamViewer",
+        "mstsc",
+        "msrdc",
+        "AnyDesk",
+        "rustdesk",
+        "vmconnect",
+        "vncviewer",
+        "parsecd"
+    };
+
+    private static bool IsTerminalWindow(out string? processName)
+    {
+        processName = null;
         var hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return false;
 
@@ -324,8 +372,9 @@ public static class KeyboardInjector
         GetWindowThreadProcessId(hwnd, out uint pid);
         try
         {
-            var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
             var name = Path.GetFileNameWithoutExtension(process.ProcessName);
+            processName = name;
 
             if (TerminalProcessNames.Contains(name))
             {
