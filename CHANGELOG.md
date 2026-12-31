@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/jadirc/PureType/compare/v1.4.2...v1.5.0) (2026-12-31)
+
+
+### Features
+
+* paste long dictations and restore the clipboard ([#43](https://github.com/jadirc/PureType/issues/43)) ([e3524ff](https://github.com/jadirc/PureType/commit/e3524ff67ec919d0a3f7d5baea566855eaa1643c))
+
 ## [1.4.2](https://github.com/jadirc/PureType/compare/v1.4.1...v1.4.2) (2026-12-19)
 
 
