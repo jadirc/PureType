@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/jadirc/PureType/compare/v1.5.0...v1.5.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* wait for a free clipboard before pasting ([#45](https://github.com/jadirc/PureType/issues/45)) ([5ccf8c4](https://github.com/jadirc/PureType/commit/5ccf8c485d31c98813c15df48aba3a1d5ee2a571))
+
 ## [1.5.0](https://github.com/jadirc/PureType/compare/v1.4.2...v1.5.0) (2026-12-31)
 
 
