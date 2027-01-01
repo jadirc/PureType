@@ -172,4 +172,23 @@ public class RecordingControllerTests
         var controller = CreateController();
         Assert.Equal(TimeSpan.Zero, controller.LastSttDuration);
     }
+
+    // ── Prompt keys ────────────────────────────────────────────────────
+
+    private static readonly List<NamedPrompt> MailPrompt = [new() { Name = "Mail", Key = "M", Prompt = "x" }];
+
+    [Fact]
+    public void GetPromptVKeys_returns_keys_when_llm_enabled()
+    {
+        var keys = RecordingController.GetPromptVKeys(new LlmSettings { Enabled = true, Prompts = MailPrompt });
+        Assert.Equal([RecordingController.VKeyFromString("M")], keys);
+    }
+
+    [Fact]
+    public void GetPromptVKeys_is_empty_when_llm_disabled()
+    {
+        // Otherwise the keyboard hook swallows these letters while recording
+        var keys = RecordingController.GetPromptVKeys(new LlmSettings { Enabled = false, Prompts = MailPrompt });
+        Assert.Empty(keys);
+    }
 }

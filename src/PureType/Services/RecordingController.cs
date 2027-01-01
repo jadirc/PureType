@@ -178,6 +178,16 @@ public class RecordingController
         return 0;
     }
 
+    /// <summary>
+    /// Virtual key codes of all prompts, or none while AI post-processing is disabled:
+    /// the keyboard hook swallows these keys during recording.
+    /// </summary>
+    internal static HashSet<int> GetPromptVKeys(LlmSettings llm)
+    {
+        if (!llm.Enabled) return [];
+        return llm.Prompts.Select(p => VKeyFromString(p.Key)).Where(vk => vk != 0).ToHashSet();
+    }
+
     // ── Auto-capitalize ───────────────────────────────────────────────
 
     /// <summary>

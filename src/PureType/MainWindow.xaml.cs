@@ -167,7 +167,7 @@ public partial class MainWindow : Window
             VuMeterBar.Width = level * parent.ActualWidth;
         });
         _controller.RecordingStopped += () => Dispatcher.Invoke(() => VuMeterBar.Width = 0);
-        _controller.LlmProcessingRequested += (text, prompt) => Dispatcher.Invoke(() => _ = ProcessWithLlmAsync(text, prompt));
+        _controller.LlmProcessingRequested += (text, prompt) => Dispatcher.Invoke(() => _ = ProcessWithLlmAsync(text, prompt, outputRawOnFailure: true));
         _controller.AutoCorrectionRequested += text => Dispatcher.Invoke(() => _ = ProcessAutoCorrectAsync(text));
         _controller.ClipboardRequested += text => Dispatcher.Invoke(() =>
         {
@@ -333,13 +333,7 @@ public partial class MainWindow : Window
 
     private void ApplyPromptKeys()
     {
-        var vkeys = new HashSet<int>();
-        foreach (var p in _settings.Llm.Prompts)
-        {
-            var vk = RecordingController.VKeyFromString(p.Key);
-            if (vk != 0) vkeys.Add(vk);
-        }
-        _keyboardHook.SetPromptKeys(vkeys);
+        _keyboardHook.SetPromptKeys(RecordingController.GetPromptVKeys(_settings.Llm));
     }
 
     private void SaveSettings()
@@ -938,7 +932,8 @@ public partial class MainWindow : Window
 
     // ── LLM Post-Processing ────────────────────────────────────────────────
 
-    private async Task ProcessWithLlmAsync(string text, NamedPrompt namedPrompt, bool clipboardOnly = false)
+    private async Task ProcessWithLlmAsync(string text, NamedPrompt namedPrompt,
+        bool clipboardOnly = false, bool outputRawOnFailure = false)
     {
         try
         {
@@ -949,6 +944,7 @@ public partial class MainWindow : Window
             if (string.IsNullOrEmpty(apiKey) || string.IsNullOrEmpty(model))
             {
                 Log.Warning("LLM post-processing skipped: missing API key or model");
+                await HandleLlmFailureAsync(text, outputRawOnFailure);
                 return;
             }
 
@@ -966,8 +962,14 @@ public partial class MainWindow : Window
                 Yellow.Color, autoClose: false);
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var result = await client.ProcessAsync(namedPrompt.Prompt, text);
+            var result = await LlmPostProcessor.TryProcessAsync(
+                client, namedPrompt.Prompt, text, LlmPostProcessor.DefaultTimeout);
             sw.Stop();
+            if (result is null)
+            {
+                await HandleLlmFailureAsync(text, outputRawOnFailure);
+                return;
+            }
             var processed = _replacements.Apply(result);
 
             var aiSec = sw.Elapsed.TotalSeconds;
@@ -995,13 +997,20 @@ public partial class MainWindow : Window
         }
     }
 
-    // ── Auto-Correction ───────────────────────────────────────────────────
+    /// <summary>Dictated text must not get lost; clipboard text is still on the clipboard.</summary>
+    private async Task HandleLlmFailureAsync(string text, bool outputRaw)
+    {
+        if (!outputRaw)
+        {
+            ToastWindow.ShowToast("AI processing failed", true);
+            return;
+        }
 
-    private static readonly string AutoCorrectionBasePrompt =
-        "Fix grammar, punctuation and spelling errors in the following dictated text. "
-        + "Keep the original meaning, language and content unchanged. "
-        + "Do not add, remove or rephrase content. "
-        + "Reply with ONLY the corrected text — no preamble, no explanation.";
+        ToastWindow.ShowToast("AI processing failed \u2014 raw text used", Yellow.Color, autoClose: true);
+        await OutputText(text);
+    }
+
+    // ── Auto-Correction ───────────────────────────────────────────────────
 
     private async Task ProcessAutoCorrectAsync(string text)
     {
@@ -1025,9 +1034,8 @@ public partial class MainWindow : Window
                 ? new AnthropicLlmClient(apiKey, model)
                 : new OpenAiLlmClient(apiKey, baseUrl, model);
 
-            var systemPrompt = string.IsNullOrWhiteSpace(ac.StyleInstructions)
-                ? AutoCorrectionBasePrompt
-                : AutoCorrectionBasePrompt + "\n\n" + ac.StyleInstructions.Trim();
+            var systemPrompt = LlmPostProcessor.BuildAutoCorrectionPrompt(
+                _settings.Transcription.Keywords, ac.StyleInstructions);
 
             var sttSec = _controller.LastSttDuration.TotalSeconds;
             var sttLabel = sttSec > 0 ? $"STT: {sttSec:F1}s \u2014 " : "";
@@ -1036,8 +1044,15 @@ public partial class MainWindow : Window
             ToastWindow.ShowToast($"{sttLabel}AI correcting\u2026", Yellow.Color, autoClose: false);
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var result = await client.ProcessAsync(systemPrompt, text);
+            var result = await LlmPostProcessor.TryProcessAsync(
+                client, systemPrompt, text, LlmPostProcessor.DefaultTimeout);
             sw.Stop();
+            if (result is null)
+            {
+                ToastWindow.ShowToast("AI correction failed \u2014 raw text used", Yellow.Color, autoClose: true);
+                await OutputText(text);
+                return;
+            }
             var processed = _replacements.Apply(result);
 
             var aiSec = sw.Elapsed.TotalSeconds;
