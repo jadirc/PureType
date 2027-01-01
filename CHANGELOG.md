@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/jadirc/PureType/compare/v1.5.1...v1.5.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep soft word onsets after a pause in Voxtral audio ([#47](https://github.com/jadirc/PureType/issues/47)) ([f0a598c](https://github.com/jadirc/PureType/commit/f0a598ced45f1c60c6f5b2b2b022cce21de938c8))
+
 ## [1.5.1](https://github.com/jadirc/PureType/compare/v1.5.0...v1.5.1) (2026-12-31)
 
 
