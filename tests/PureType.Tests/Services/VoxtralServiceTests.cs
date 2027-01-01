@@ -149,15 +149,15 @@ public class VoxtralServiceTests
     }
 
     [Fact]
-    public void CompressSilence_shortens_long_silence_to_max_window()
+    public void CompressSilence_shortens_long_silence_to_padding_on_both_sides()
     {
         // 500ms speech → 3s silence → 500ms speech
-        // The 3000ms silence should compress to 300ms; speech preserved
+        // The 3000ms silence should compress to 300ms after + 300ms before speech
         var pcm = BuildPcm((500, true), (3000, false), (500, true));
         var compressed = VoxtralService.CompressSilence(pcm);
 
         const int sampleRate = 16000;
-        int expectedMs = 500 + 300 + 500;
+        int expectedMs = 500 + 600 + 500;
         int expectedBytes = sampleRate * expectedMs / 1000 * 2;
         Assert.Equal(expectedBytes, compressed.Length);
     }
@@ -182,8 +182,8 @@ public class VoxtralServiceTests
         var compressed = VoxtralService.CompressSilence(pcm);
 
         const int sampleRate = 16000;
-        // Each 2s+ silence → 300ms; speech preserved
-        int expectedMs = 500 + 300 + 500 + 300 + 500;
+        // Each 2s+ silence → 300ms + 300ms; speech preserved
+        int expectedMs = 500 + 600 + 500 + 600 + 500;
         int expectedBytes = sampleRate * expectedMs / 1000 * 2;
         Assert.Equal(expectedBytes, compressed.Length);
     }
@@ -224,10 +224,44 @@ public class VoxtralServiceTests
 
         // First 500ms of compressed output must match original speech exactly
         Assert.Equal(speechPcm, compressed[..speechPcm.Length]);
-        // Last 500ms (after 300ms compressed silence) must also match
+        // Last 500ms (after 600ms compressed silence) must also match
         int sampleRate = 16000;
-        int silenceBytes = sampleRate * 300 / 1000 * 2;
+        int silenceBytes = sampleRate * 600 / 1000 * 2;
         Assert.Equal(speechPcm, compressed[(speechPcm.Length + silenceBytes)..]);
+    }
+
+    /// <summary>Constant-level PCM below the silence threshold, like a soft "s" or "f".</summary>
+    private static byte[] BuildSoftSpeech(int durationMs)
+    {
+        const short softAmp = 200; // 0.006 RMS, below the 0.01 threshold
+        var pcm = new byte[16000 * durationMs / 1000 * 2];
+        for (int i = 0; i < pcm.Length; i += 2)
+            BitConverter.TryWriteBytes(pcm.AsSpan(i), softAmp);
+        return pcm;
+    }
+
+    [Fact]
+    public void CompressSilence_keeps_soft_word_onset_after_pause()
+    {
+        byte[] nextWord = [.. BuildSoftSpeech(200), .. BuildPcm((500, true))];
+        byte[] pcm = [.. BuildPcm((500, true), (2000, false)), .. nextWord];
+
+        var compressed = VoxtralService.CompressSilence(pcm);
+
+        Assert.True(compressed.Length < pcm.Length);
+        Assert.Equal(nextWord, compressed[^nextWord.Length..]);
+    }
+
+    [Fact]
+    public void CompressSilence_keeps_soft_word_ending_before_pause()
+    {
+        byte[] lastWord = [.. BuildPcm((500, true)), .. BuildSoftSpeech(200)];
+        byte[] pcm = [.. lastWord, .. BuildPcm((2000, false), (500, true))];
+
+        var compressed = VoxtralService.CompressSilence(pcm);
+
+        Assert.True(compressed.Length < pcm.Length);
+        Assert.Equal(lastWord, compressed[..lastWord.Length]);
     }
 
     [Fact]

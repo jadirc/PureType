@@ -231,15 +231,17 @@ public class VoxtralService : ITranscriptionProvider
 
     /// <summary>
     /// Shortens runs of silence longer than <paramref name="minSilenceForCompressionMs"/>
-    /// down to <paramref name="maxSilenceMs"/>. Whisper-based models (incl. Voxtral) tend
-    /// to emit the end-of-transcript token early when they encounter long silences,
-    /// dropping anything spoken after a pause. Compressing silence keeps both segments
-    /// in the same decoding pass.
+    /// down to <paramref name="paddingMs"/> next to each adjoining speech segment.
+    /// Whisper-based models (incl. Voxtral) tend to emit the end-of-transcript token early
+    /// when they encounter long silences, dropping anything spoken after a pause.
+    /// Compressing silence keeps both segments
+    /// in the same decoding pass. The padding sits on both sides because soft word onsets
+    /// and endings (s, f, h) fall below the threshold and would otherwise be cut off.
     /// </summary>
     internal static byte[] CompressSilence(
         byte[] pcmData,
         float silenceRmsThreshold = 0.01f,
-        int maxSilenceMs = 300,
+        int paddingMs = 300,
         int minSilenceForCompressionMs = 1000)
     {
         const int sampleRate = 16000;
@@ -266,7 +268,7 @@ public class VoxtralService : ITranscriptionProvider
             isSilent[c] = rms < silenceRmsThreshold;
         }
 
-        int maxSilenceChunks = maxSilenceMs / chunkMs;
+        int paddingChunks = paddingMs / chunkMs;
         int minCompressChunks = minSilenceForCompressionMs / chunkMs;
 
         using var ms = new MemoryStream(pcmData.Length);
@@ -283,8 +285,19 @@ public class VoxtralService : ITranscriptionProvider
                 int runStart = i;
                 while (i < chunkCount && isSilent[i]) i++;
                 int runLength = i - runStart;
-                int emitChunks = runLength >= minCompressChunks ? maxSilenceChunks : runLength;
-                ms.Write(pcmData, runStart * chunkBytes, emitChunks * chunkBytes);
+                // Leading silence has no word before it, trailing silence none after it
+                int keepAfterSpeech = runStart > 0 ? paddingChunks : 0;
+                int keepBeforeSpeech = i < chunkCount ? paddingChunks : 0;
+
+                if (runLength < minCompressChunks || runLength <= keepAfterSpeech + keepBeforeSpeech)
+                {
+                    ms.Write(pcmData, runStart * chunkBytes, runLength * chunkBytes);
+                }
+                else
+                {
+                    ms.Write(pcmData, runStart * chunkBytes, keepAfterSpeech * chunkBytes);
+                    ms.Write(pcmData, (i - keepBeforeSpeech) * chunkBytes, keepBeforeSpeech * chunkBytes);
+                }
             }
         }
 
