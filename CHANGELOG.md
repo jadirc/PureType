@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.3](https://github.com/jadirc/PureType/compare/v1.5.2...v1.5.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* make AI post-processing reliable and improve auto-correction ([#49](https://github.com/jadirc/PureType/issues/49)) ([19e371d](https://github.com/jadirc/PureType/commit/19e371d146d9a1d5d806d2daccce500fdeeedda9))
+
 ## [1.5.2](https://github.com/jadirc/PureType/compare/v1.5.1...v1.5.2) (2027-01-01)
 
 
