@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/jadirc/PureType/compare/v1.5.3...v1.6.0) (2027-01-02)
+
+
+### Features
+
+* add copy button to each dictation in the transcript panel ([#51](https://github.com/jadirc/PureType/issues/51)) ([34dbd75](https://github.com/jadirc/PureType/commit/34dbd75c67972800bee4ea2a1388cdc9e786f5bf))
+
 ## [1.5.3](https://github.com/jadirc/PureType/compare/v1.5.2...v1.5.3) (2027-01-01)
 
 
