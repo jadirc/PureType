@@ -34,6 +34,7 @@ Built with WPF (.NET 8). Supports two transcription engines: [Deepgram](https://
 - **Usage statistics** — Track words dictated, sessions, and recording duration (today and all-time) with a 30-day history chart. Stats shown in the main window footer and in a dedicated Statistics window
 - **Voice activity detection (VAD)** — Automatically stops recording after silence
 - **Text replacements** — Define custom text substitutions applied to transcribed text
+- **Copy a dictation** — Copy button at the end of each dictation in the transcript panel; copies the AI-processed text if there is one
 - **Transcript export** — Export the current session transcript as a timestamped `.txt` file
 - **Configurable shortcuts** — Assign any key or key combination (including Win+key chords) for toggle and PTT
 - **Microphone selection** — Choose from available input devices with a live VU meter

@@ -223,8 +223,8 @@ function Test-MainWindow {
 
     if ($transcript) {
         try {
-            $valPattern = $transcript.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-            $transcriptText = $valPattern.Current.Value
+            $textPattern = $transcript.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+            $transcriptText = $textPattern.DocumentRange.GetText(-1)
             Write-TestResult "Transcript has placeholder text" ($transcriptText -like "*Transcript*") "Got: '$transcriptText'"
         } catch {
             Write-TestResult "Transcript text readable" $false "Could not read value"
