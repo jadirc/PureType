@@ -143,13 +143,12 @@ public partial class MainWindow : Window
         {
             if (text == "\0separator")
             {
-                var current = TranscriptText.Text;
-                if (!string.IsNullOrEmpty(current) && current != "Transcript will appear here \u2026")
-                    TranscriptText.Text = current + "\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n";
+                TranscriptText.StartNewEntry();
                 return;
             }
             AppendTranscript(text);
         });
+        TranscriptText.CopyRequested += CopyDictation;
         _controller.InterimTextUpdated += text => Dispatcher.Invoke(() =>
         {
             InterimText.Text = text;
@@ -167,8 +166,8 @@ public partial class MainWindow : Window
             VuMeterBar.Width = level * parent.ActualWidth;
         });
         _controller.RecordingStopped += () => Dispatcher.Invoke(() => VuMeterBar.Width = 0);
-        _controller.LlmProcessingRequested += (text, prompt) => Dispatcher.Invoke(() => _ = ProcessWithLlmAsync(text, prompt, outputRawOnFailure: true));
-        _controller.AutoCorrectionRequested += text => Dispatcher.Invoke(() => _ = ProcessAutoCorrectAsync(text));
+        _controller.LlmProcessingRequested += (text, prompt) => Dispatcher.Invoke(() => _ = ProcessWithLlmAsync(text, prompt, outputRawOnFailure: true, entry: TranscriptText.CurrentEntry));
+        _controller.AutoCorrectionRequested += text => Dispatcher.Invoke(() => _ = ProcessAutoCorrectAsync(text, TranscriptText.CurrentEntry));
         _controller.ClipboardRequested += text => Dispatcher.Invoke(() =>
         {
             System.Windows.Clipboard.SetText(text);
@@ -797,17 +796,22 @@ public partial class MainWindow : Window
 
     private void AppendTranscript(string text)
     {
-        var current = TranscriptText.Text;
-        if (current == "Transcript will appear here \u2026")
-            current = "";
-
-        // Keep last ~500 characters
-        var newText = (current + text).TrimStart();
-        if (newText.Length > 500)
-            newText = newText[^500..];
-
-        TranscriptText.Text = newText;
+        TranscriptText.Append(text);
         TranscriptScroll.ScrollToBottom();
+    }
+
+    private void CopyDictation(string text)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            ToastWindow.ShowToast("Copied to clipboard", Green.Color, autoClose: true);
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            Log.Warning(ex, "Copying dictation failed, clipboard is in use");
+            ToastWindow.ShowToast("Copy failed \u2014 clipboard is in use", true);
+        }
     }
 
     // ── Error / Disconnect ─────────────────────────────────────────────────
@@ -933,7 +937,7 @@ public partial class MainWindow : Window
     // ── LLM Post-Processing ────────────────────────────────────────────────
 
     private async Task ProcessWithLlmAsync(string text, NamedPrompt namedPrompt,
-        bool clipboardOnly = false, bool outputRawOnFailure = false)
+        bool clipboardOnly = false, bool outputRawOnFailure = false, TranscriptEntry? entry = null)
     {
         try
         {
@@ -974,6 +978,7 @@ public partial class MainWindow : Window
 
             var aiSec = sw.Elapsed.TotalSeconds;
             var totalSec = sttSec + aiSec;
+            if (entry is not null) entry.OutputText = processed;
             Log.Information("LLM result: {Length} chars in {AiMs}ms", processed.Length, sw.ElapsedMilliseconds);
             ToastWindow.ShowToast($"Done \u2014 STT {sttSec:F1}s + AI {aiSec:F1}s = {totalSec:F1}s", Green.Color, autoClose: true);
 
@@ -1012,7 +1017,7 @@ public partial class MainWindow : Window
 
     // ── Auto-Correction ───────────────────────────────────────────────────
 
-    private async Task ProcessAutoCorrectAsync(string text)
+    private async Task ProcessAutoCorrectAsync(string text, TranscriptEntry? entry)
     {
         try
         {
@@ -1057,6 +1062,7 @@ public partial class MainWindow : Window
 
             var aiSec = sw.Elapsed.TotalSeconds;
             var totalSec = sttSec + aiSec;
+            if (entry is not null) entry.OutputText = processed;
             Log.Information("Auto-correction result: {Length} chars in {AiMs}ms", processed.Length, sw.ElapsedMilliseconds);
             ToastWindow.ShowToast($"Done \u2014 STT {sttSec:F1}s + AI {aiSec:F1}s = {totalSec:F1}s", Green.Color, autoClose: true);
 
